@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Session Delete Kit",
-    "description": "Permanently deletes an archived session together with its local data and cache."
+    "title": "Session Toolkit",
+    "description": "Edit a sent message, edit an assistant reply, remove a turn from the model context, move a session to another workspace, and permanently delete archived sessions."
   }
 }

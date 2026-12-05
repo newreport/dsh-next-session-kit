@@ -2,65 +2,53 @@
 
 [English](README.md) · [中文](README.zh.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-Permanently delete an **archived** session from the DeepSeek Harness (`dsh`) web GUI.
+A local session toolkit for the DeepSeek Harness (`dsh`) web GUI. It edits sent messages, edits assistant replies, removes turns from the model context, moves sessions between workspaces, and permanently deletes archived sessions. It only manages data on this machine.
 
-DSH can archive a session, but it cannot remove one. This plugin adds a **Delete session** button to archived session rows. After a confirmation dialog, it removes that session's local log directory and its projection cache. The row then disappears immediately.
+## Features
 
-## What it does
+All actions sit in a small row under each finished assistant reply, in the session's context menu, or on archived session rows.
 
-- Shows a delete button on **archived rows only**, after the archive action.
-- Asks for confirmation in a dialog that warns the deletion is permanent.
-- Refuses to delete a session that is still running (HTTP 409). Stop it first.
-- Deletes only that session's data:
-  - `<DSH_HOME>/sessions/<project>/<session>/` (the session log)
-  - `<DSH_HOME>/storages/session_projcache/sessions/<session>.json` (projection cache)
-- Leaves shared data alone: attachments, the request-image cache, and the file-upload index.
-- Is idempotent: deleting a session that no longer exists is reported as `not_found` and does not fail.
+| Action | Where | What happens |
+|---|---|---|
+| Edit a sent message | Reply row | Starts a new timeline: the session is forked just before that message, the edited text is sent in the new session, and the original session is permanently deleted. |
+| Delete turn | Reply row | The turn is removed from the model context. Later requests no longer include it. |
+| Edit reply | Reply row | The model sees the edited text in place of the original reply. An "Edited" badge and an edit timeline appear under the message. |
+| Move to workspace… | Session menu | The session is recreated in the target workspace with its history, and the original is permanently deleted. |
+| Delete session | Archived row | The session's local log and projection cache are removed after a confirmation dialog. |
 
-## Not included (v0.1.0)
+## What to know before using it
 
-These were requested but are **not implemented**, because the current DSH core does not provide the required mechanisms to a plugin:
+- **Editing a sent message creates a new session.** Its id changes. Everything before the edited message is copied. Messages with attachments cannot be edited yet.
+- **Deleting a turn changes the model context only.** The turn stays visible in the transcript with a "Deleted" badge. In the model's view DSH replaces the turn with a short marker. A turn whose tool calls are still open cannot be deleted.
+- **Editing a reply changes the model context only.** The transcript keeps the original text and shows the edited version below it, with the earlier versions in the timeline. Features that read the stored log directly, such as the title preview and statistics, still see the original text.
+- **Moving a session creates a new session.** Its id changes. History is copied up to the last completed turn. The target must be a different workspace.
+- **Running sessions are protected.** Every action that changes or deletes a session is refused while that session is running.
+- **Deletion is permanent.** Back up `<DSH_HOME>/sessions` first if you need a copy.
 
-- **Deleting one message or one turn inside a session.** The model context is derived from the append-only session log, and the transcript renders from that log. A plugin cannot remove an earlier turn from the log or hide it from the transcript.
-- **Editing a sent message as a new branch in the same session.** The only available mechanism creates a new session through fork, not a branch inside the existing one.
-- **Editing an assistant reply in place.** A projection can change what the model sees, but the transcript still renders the original text, so the edit would not be shown consistently.
-- **Moving a session with its data to another workspace.** A session's storage path and workspace membership are derived from its working directory, and no API changes it.
+## Prompt cache cost
 
-These need changes in DSH core. They are tracked as future work, not promised in this release.
+The cache follows request content, not the session id. After an edit or a delete, the first request pays full price from the changed message onward. Requests after that are cached again. Deleting a turn sends less content from then on.
 
-## Requirements
+## Languages
 
-- DeepSeek Harness with the Cordis plugin host (`@deepseek-ai/cordis` ^4.0.1).
-- Node.js `^22.19.0 || >=24.0.0`.
+English, Japanese, Chinese and Korean. DSH does not ship Korean, so this plugin adds it to the language list. Other DSH text stays in the fallback language (English) while Korean is selected.
 
 ## Install
-
-Install into a profile from GitHub:
 
 ```sh
 dsh plugin --profile <your-profile> add github:newreport/dsh-next-session-kit
 ```
 
-Then restart DSH. The delete button appears on archived session rows.
-
-## Coexistence with dsh-session-delete
-
-[`@mcf171/dsh-session-delete`](https://github.com/mcf171/dsh-session-delete) adds a delete action to every session row menu. This plugin adds the delete action to archived rows only. Both can be installed. Use one of them if you prefer a single entry point.
-
-## Safety
-
-Deletion is permanent. Once deleted, a session cannot be restored by this plugin. Back up `<DSH_HOME>/sessions` first if you need a copy.
+Restart DSH, or reload the page if the host half is already active.
 
 ## Development
 
 ```sh
 node --test
-node --check lib/purge.js
-node --check lib/index.js
 node --check lib/client.js
 ```
 
-The purge logic is pure and is covered by `test/purge.test.mjs`. The browser half has not been exercised against a live GUI in this release; see the CHANGELOG.
+The host logic is covered by `node:test` under `test/`. It has not been exercised end to end in a live GUI; see the CHANGELOG.
 
 ## Licence
 

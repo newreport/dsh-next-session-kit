@@ -267,11 +267,11 @@ function fakeHost(options = {}) {
   const { rejection, running = [], archive = async () => {} } = options
   const calls = []
   const emitted = []
-  let route
+  const routes = []
   const ctx = {
     webServer: {
       register(candidate) {
-        route = candidate
+        routes.push(candidate)
         return () => {}
       },
     },
@@ -294,10 +294,12 @@ function fakeHost(options = {}) {
     effect(body) { body() },
   }
   apply(ctx)
-  assert.ok(route !== undefined, 'apply must register exactly one route')
-  assert.equal(route.path, DELETE_ROUTE)
+  // The host half registers a route table (delete, delete-turn, edit-assistant,
+  // records, move); this suite exercises the session-delete contract.
+  const route = routes.find(candidate => candidate.path === DELETE_ROUTE)
+  assert.ok(route !== undefined, 'apply must register the delete route')
   assert.equal(route.kind, 'exact')
-  return { route, calls, emitted }
+  return { route, routes, calls, emitted }
 }
 
 /** POST one session id to a route and read its JSON answer. */

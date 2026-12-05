@@ -1,7 +1,7 @@
 {
   "name": "dsh-next-session-kit",
-  "version": "0.1.0",
-  "description": "Permanently delete an archived session from the DeepSeek Harness web GUI: a confirmed delete button on archived rows that purges the session's local log and projection cache.",
+  "version": "0.2.0",
+  "description": "Local session toolkit for the DeepSeek Harness web GUI: edit a sent message, edit an assistant reply, remove a turn from the model context, move a session to another workspace, and permanently delete archived sessions.",
   "type": "module",
   "main": "lib/index.js",
   "exports": {
@@ -29,7 +29,9 @@
       "platform": "web",
       "inject": [
         "@deepseek-ai/dsh-client-locale",
-        "@deepseek-ai/dsh-client-ui-workspace"
+        "@deepseek-ai/dsh-client-ui-workspace",
+        "@deepseek-ai/dsh-client-ui-context-menu",
+        "@deepseek-ai/dsh-client-ui-chat"
       ]
     }
   },
