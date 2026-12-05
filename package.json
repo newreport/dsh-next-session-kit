@@ -1,0 +1,61 @@
+{
+  "name": "dsh-next-session-kit",
+  "version": "0.1.0",
+  "description": "Permanently delete an archived session from the DeepSeek Harness web GUI: a confirmed delete button on archived rows that purges the session's local log and projection cache.",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "locale",
+    "cordis.patch.yml",
+    "README.md",
+    "README.ja.md",
+    "README.zh.md",
+    "README.ko.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-workspace"
+      ]
+    }
+  },
+  "keywords": [
+    "deepseek",
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "session",
+    "delete",
+    "archive"
+  ],
+  "license": "MIT",
+  "author": "newreport",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/newreport/dsh-next-session-kit.git"
+  },
+  "bugs": {
+    "url": "https://github.com/newreport/dsh-next-session-kit/issues"
+  },
+  "homepage": "https://github.com/newreport/dsh-next-session-kit#readme",
+  "engines": {
+    "node": "^22.19.0 || >=24.0.0"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.0.1"
+  }
+}

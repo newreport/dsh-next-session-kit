@@ -1,0 +1,7 @@
+# dsh-next-session-kit bundle patch — applied automatically when this package is
+# installed into a profile (package.json declares `dsh.bundle.patch`, so the
+# profile's bundles array owns the mount; do not add a matching insert row to
+# the profile's own cordis.patch.yml).
+- insert:
+    - id: dsh-next-session-kit
+      name: dsh-next-session-kit
