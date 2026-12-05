@@ -14,13 +14,13 @@ All actions sit in a small row under each finished assistant reply, in the sessi
 | Delete turn | Reply row | The turn is removed from the model context. Later requests no longer include it. |
 | Edit reply | Reply row | The model sees the edited text in place of the original reply. An "Edited" badge and an edit timeline appear under the message. |
 | Move to workspace… | Session menu | The session is recreated in the target workspace with its history, and the original is permanently deleted. |
-| Delete session | Archived row | The session's local log and projection cache are removed after a confirmation dialog. |
+| Delete session | Session menu | The session's local log and projection cache are removed after a confirmation dialog. |
 
 The Edit action under your own message replaces DSH's built-in row for user messages while the plugin is loaded: the bubble is still rendered by DSH, and the row keeps Copy next to Edit. Anything another plugin adds above the user bubble is not shown while this plugin is active.
 
-## Finding the delete button
+## Finding the delete entry
 
-The delete button only appears on **archived** session rows, and DSH hides archived rows by default. Open the sidebar's view-options menu (the filter icon above the session list) and choose **Show archived** or **Only archived**. Hover an archived row to see its buttons: the trash button sits right after the archive button.
+Right-click a session row (or open its `⋯` menu) and choose **Delete session…**. It sits directly below DSH's own Archive item and is available on every session, so you do not need to change the archived filter. A confirmation dialog follows; confirming removes the session's local log and projection cache. Deletion is permanent.
 
 ## What to know before using it
 
