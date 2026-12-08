@@ -20,7 +20,7 @@ The Edit action under your own message replaces DSH's built-in row for user mess
 
 ## Finding the delete entry
 
-Right-click a session row (or open its `⋯` menu) and choose **Delete session…**. It sits directly below DSH's own Archive item and is available on every session, so you do not need to change the archived filter. A confirmation dialog follows; confirming removes the session's local log and projection cache. Deletion is permanent.
+Right-click a session row (or open its `⋯` menu) and choose **Delete session…**. It sits below **Move to workspace…** (which is below DSH's own Archive item), and is available on every session, so you do not need to change the archived filter. A confirmation dialog follows; confirming removes the session's local log and projection cache. Deletion is permanent.
 
 ## What to know before using it
 
