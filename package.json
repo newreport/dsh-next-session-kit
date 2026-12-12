@@ -1,6 +1,6 @@
 {
   "name": "dsh-next-session-kit",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "Local session toolkit for the DeepSeek Harness web GUI: edit a sent message, edit an assistant reply, remove a turn from the model context, move a session to another workspace, and permanently delete archived sessions.",
   "type": "module",
   "main": "lib/index.js",

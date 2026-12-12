@@ -18,7 +18,7 @@ import {
 } from '../lib/purge.js'
 // The host half is driven against the same fake home: the route's contract is
 // its status codes, its ordering (archive before purge), and its broadcast.
-import { DELETE_ROUTE, apply } from '../lib/index.js'
+import { DELETE_ROUTE, apply, createDeleteHandler } from '../lib/index.js'
 
 /** A UUID-shaped session id, all safe characters (the normal case). */
 const TARGET = 'session-1a2b3c4d-1111-2222-3333-444455556666'
@@ -368,15 +368,46 @@ test('the delete route still purges a session the registry no longer knows', asy
   assert.deepEqual(emitted, [['api-session/removed', TARGET]])
 })
 
-test('the delete route answers 404 when nothing existed at all', async (t) => {
+test('the delete route succeeds and removes the row when nothing existed at all', async (t) => {
   const home = await fakeHome(t)
   useHome(t, home)
   const { route, emitted } = fakeHost()
 
   const answer = await post(route, 'session-00000000-0000-0000-0000-000000000000')
-  assert.equal(answer.status, 404)
-  assert.deepEqual(answer.body, { ok: false, error: 'not_found' })
-  assert.deepEqual(emitted, [])
+  assert.equal(answer.status, 200)
+  assert.deepEqual(answer.body, { ok: true, removedDirs: 0, removedFiles: 0 })
+  assert.deepEqual(emitted, [['api-session/removed', 'session-00000000-0000-0000-0000-000000000000']])
+})
+
+test('the delete route still removes the row when the purge itself fails', async (t) => {
+  const home = await fakeHome(t)
+  useHome(t, home)
+  const calls = []
+  const emitted = []
+  const ctx = {
+    get(name) {
+      if (name === 'connection') return { requestRejection: () => undefined }
+      if (name === 'agents') return { get: () => undefined }
+      if (name === 'workspaceRegistry') {
+        return { archiveSession: async (id) => { calls.push(['archive', id]) } }
+      }
+      return undefined
+    },
+    emit(event, payload) { emitted.push([event, payload]) },
+    logger: { info() {}, warn() {} },
+  }
+  // The seam: a purge that throws (a busy file) must not cancel the removal.
+  const handler = createDeleteHandler({ purge: async () => { throw new Error('busy') } })
+
+  const { res, done } = fakeResponse()
+  await handler(ctx, fakeRequest({ body: JSON.stringify({ sessionId: TARGET }) }), res)
+  await done
+  assert.equal(res.statusCode, 200)
+  assert.deepEqual(JSON.parse(res.text), { ok: true, removedDirs: 0, removedFiles: 0, warning: 'purge_failed' })
+  assert.deepEqual(calls, [['archive', TARGET]])
+  assert.deepEqual(emitted, [['api-session/removed', TARGET]])
+  // The purge failure leaves the real files untouched; a repeat delete purges.
+  assert.equal(await exists(join(sessionRoot(home), '--proj-a--', encodeSegment(TARGET))), true)
 })
 
 test('the delete route rejects unsafe ids and untrusted callers without touching the disk', async (t) => {
