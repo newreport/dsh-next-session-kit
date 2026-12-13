@@ -410,6 +410,35 @@ test('the delete route still removes the row when the purge itself fails', async
   assert.equal(await exists(join(sessionRoot(home), '--proj-a--', encodeSegment(TARGET))), true)
 })
 
+test('the delete route keeps working when strict ctx.get reports every service absent', async (t) => {
+  const home = await fakeHome(t)
+  useHome(t, home)
+  const routes = []
+  const emitted = []
+  const ctx = {
+    // The current implementations, reachable by property access.
+    connection: { requestRejection: () => undefined },
+    workspaceRegistry: { archiveSession: async () => {} },
+    // A hot-reloaded host: the captured context's strict lookup reports the
+    // services as absent because their fiber is no longer ACTIVE (cordis
+    // `reflect.ts` `get(name, strict = true)`). The route must still work.
+    get() { return undefined },
+    webServer: { register(candidate) { routes.push(candidate); return () => {} } },
+    emit(event, payload) { emitted.push([event, payload]) },
+    logger: { info() {}, warn() {} },
+    inject(_services, callback) { callback(ctx) },
+    effect(body) { body() },
+  }
+  apply(ctx)
+  const route = routes.find(candidate => candidate.path === DELETE_ROUTE)
+  assert.ok(route !== undefined, 'apply must register the delete route')
+
+  const answer = await post(route, TARGET)
+  assert.equal(answer.status, 200)
+  assert.deepEqual(answer.body, { ok: true, removedDirs: 2, removedFiles: 2 })
+  assert.deepEqual(emitted, [['api-session/removed', TARGET]])
+})
+
 test('the delete route rejects unsafe ids and untrusted callers without touching the disk', async (t) => {
   const home = await fakeHome(t)
   useHome(t, home)

@@ -1,5 +1,12 @@
 # 更新日志
 
+## 0.2.6 — 2026-12-13
+
+### 修复
+
+- **宿主热重载后所有接口返回 403 `connection_unavailable`，表现为「删除会话失败」**。根因：cordis 的 `ctx.get(name)` 默认严格（`src/reflect.ts`：提供服务的 fiber 不是 ACTIVE 就返回 undefined）。宿主会热重载变更过的 profile 模块，重载之后路由注册时捕获的上下文里 `connection`、`workspaceRegistry`、`sessions` 等服务全部"消失"，于是鉴权栅栏以 403 失败关闭，删除、编辑发文最后一步等都跟着失败。现在按 DSH 官方路由插件的写法解析服务：属性访问优先（沿 fiber 链取当前实现）→ 非严格 `get` → 严格 `get`。客户端三处 `uiWorkspace` 查找同步改为同一策略。
+- 新增回归测试：严格 `get` 报告全部服务缺失、属性访问仍可见时，删除路由照常工作。
+
 ## 0.2.5 — 2026-12-13
 
 ### 修复
