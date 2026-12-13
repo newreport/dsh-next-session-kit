@@ -11,6 +11,7 @@ import {
   readRecords,
 } from '../lib/turns.js'
 import { MOVE_ROUTE, RECORDS_ROUTE, apply } from '../lib/index.js'
+import { captureRoutes } from './support/host-channel.mjs'
 
 /** Build one contiguous fake log from `[type, data]` pairs. */
 function log(rows) {
@@ -158,13 +159,10 @@ function fakeHost(options = {}) {
     workspaces,
     strictSessionId = 'session-stored',
   } = options
-  const routes = []
   const observed = []
   const disposed = []
   const ctx = {
-    webServer: { register(candidate) { routes.push(candidate); return () => {} } },
     get(name) {
-      if (name === 'connection') return { requestRejection: () => undefined }
       if (name === 'agents') return { get: () => undefined }
       if (name === 'sessions') {
         return { get: id => sessions.get(id), registerMessageProjection: () => async () => {} }
@@ -193,7 +191,7 @@ function fakeHost(options = {}) {
     inject(_services, callback) { callback(ctx) },
     effect(body) { body() },
   }
-  apply(ctx)
+  const { routes } = captureRoutes(ctx, apply)
   return { routes, observed, disposed }
 }
 

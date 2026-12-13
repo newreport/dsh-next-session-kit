@@ -19,6 +19,7 @@ import {
 // The host half is driven against the same fake home: the route's contract is
 // its status codes, its ordering (archive before purge), and its broadcast.
 import { DELETE_ROUTE, apply, createDeleteHandler } from '../lib/index.js'
+import { captureRoutes } from './support/host-channel.mjs'
 
 /** A UUID-shaped session id, all safe characters (the normal case). */
 const TARGET = 'session-1a2b3c4d-1111-2222-3333-444455556666'
@@ -259,24 +260,26 @@ function fakeResponse() {
 
 /**
  * Activate the host plugin against a fake Cordis context.
- * @param {{ rejection?: 401 | 403, running?: string[], archive?: (id: string) => Promise<void> }} [options]
- *   the connection verdict, the running ids, and the registry's archive behavior.
- * @returns the registered route plus the recorded archive calls and emits.
+ * @param {{ running?: string[], archive?: (id: string) => Promise<void> }} [options]
+ *   the running ids and the registry's archive behavior.
+ * @returns the registered routes plus the recorded archive calls and emits.
  */
 function fakeHost(options = {}) {
-  const { rejection, running = [], archive = async () => {} } = options
+  const { running = [], archive = async () => {} } = options
   const calls = []
   const emitted = []
   const routes = []
   const ctx = {
-    webServer: {
-      register(candidate) {
-        routes.push(candidate)
-        return () => {}
+    // The shared `/api` channel the host half registers exact Fetch routes on.
+    connection: {
+      fetch: {
+        register(route) {
+          routes.push(route)
+          return () => Promise.resolve()
+        },
       },
     },
     get(name) {
-      if (name === 'connection') return { requestRejection: () => rejection }
       if (name === 'agents') return { get: id => (running.includes(id) ? { status: 'running' } : undefined) }
       if (name === 'workspaceRegistry') {
         return {
@@ -294,20 +297,29 @@ function fakeHost(options = {}) {
     effect(body) { body() },
   }
   apply(ctx)
-  // The host half registers a route table (delete, delete-turn, edit-assistant,
-  // records, move); this suite exercises the session-delete contract.
+  // The host half registers exact routes on the shared channel (delete,
+  // delete-turn, edit-assistant, records, move); this suite exercises the
+  // session-delete contract.
   const route = routes.find(candidate => candidate.path === DELETE_ROUTE)
   assert.ok(route !== undefined, 'apply must register the delete route')
-  assert.equal(route.kind, 'exact')
+  assert.deepEqual(route.methods, ['POST'])
+  assert.equal(route.requestBody, 'buffered')
   return { route, routes, calls, emitted }
 }
 
-/** POST one session id to a route and read its JSON answer. */
-async function post(route, sessionId) {
-  const { res, done } = fakeResponse()
-  route.handler(fakeRequest({ body: JSON.stringify({ sessionId }) }), res)
-  await done
-  return { status: res.statusCode, body: res.text === '' ? undefined : JSON.parse(res.text) }
+/**
+ * Drive one registered exact route the way the connection carrier does: build
+ * a Fetch request and read the Fetch response it answers.
+ */
+async function post(route, sessionId, { method = 'POST' } = {}) {
+  const request = new Request('http://127.0.0.1/api' + route.path.slice('/api'.length), {
+    method,
+    headers: { 'content-type': 'application/json' },
+    body: method === 'GET' ? undefined : JSON.stringify({ sessionId }),
+  })
+  const response = await route.fetch(request)
+  const text = await response.text()
+  return { status: response.status, body: text === '' ? undefined : JSON.parse(text) }
 }
 
 test('the delete route purges the session, archives it first, and broadcasts the removal', async (t) => {
@@ -413,25 +425,21 @@ test('the delete route still removes the row when the purge itself fails', async
 test('the delete route keeps working when strict ctx.get reports every service absent', async (t) => {
   const home = await fakeHome(t)
   useHome(t, home)
-  const routes = []
   const emitted = []
   const ctx = {
     // The current implementations, reachable by property access.
-    connection: { requestRejection: () => undefined },
     workspaceRegistry: { archiveSession: async () => {} },
     // A hot-reloaded host: the captured context's strict lookup reports the
     // services as absent because their fiber is no longer ACTIVE (cordis
     // `reflect.ts` `get(name, strict = true)`). The route must still work.
     get() { return undefined },
-    webServer: { register(candidate) { routes.push(candidate); return () => {} } },
     emit(event, payload) { emitted.push([event, payload]) },
     logger: { info() {}, warn() {} },
     inject(_services, callback) { callback(ctx) },
     effect(body) { body() },
   }
-  apply(ctx)
-  const route = routes.find(candidate => candidate.path === DELETE_ROUTE)
-  assert.ok(route !== undefined, 'apply must register the delete route')
+  const { byPath } = captureRoutes(ctx, apply)
+  const route = byPath(DELETE_ROUTE)
 
   const answer = await post(route, TARGET)
   assert.equal(answer.status, 200)
@@ -439,7 +447,7 @@ test('the delete route keeps working when strict ctx.get reports every service a
   assert.deepEqual(emitted, [['api-session/removed', TARGET]])
 })
 
-test('the delete route rejects unsafe ids and untrusted callers without touching the disk', async (t) => {
+test('the delete route rejects unsafe ids without touching the disk', async (t) => {
   const home = await fakeHome(t)
   useHome(t, home)
   const { route, calls } = fakeHost()
@@ -451,21 +459,13 @@ test('the delete route rejects unsafe ids and untrusted callers without touching
   }
   assert.deepEqual(calls, [])
   assert.equal(await exists(join(projcacheDir(home), `${TARGET}.json`)), true)
-
-  // The connection service's fence answers for the destructive route too.
-  const untrusted = fakeHost({ rejection: 403 })
-  const refused = await post(untrusted.route, TARGET)
-  assert.equal(refused.status, 403)
-  assert.deepEqual(untrusted.calls, [])
-  assert.equal(await exists(join(projcacheDir(home), `${TARGET}.json`)), true)
 })
 
 test('the delete route rejects a wrong method with 405', async (t) => {
   const home = await fakeHome(t)
   useHome(t, home)
   const { route } = fakeHost()
-  const { res, done } = fakeResponse()
-  route.handler(fakeRequest({ method: 'GET' }), res)
-  await done
-  assert.equal(res.statusCode, 405)
+  const answer = await post(route, TARGET, { method: 'GET' })
+  assert.equal(answer.status, 405)
+  assert.equal(answer.body.error, 'method_not_allowed')
 })

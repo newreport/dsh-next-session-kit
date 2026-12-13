@@ -19,6 +19,7 @@ import {
   turnSequence,
 } from '../lib/turns.js'
 import { DELETE_TURN_ROUTE, apply } from '../lib/index.js'
+import { captureRoutes } from './support/host-channel.mjs'
 
 /** One system message event payload. */
 function systemEvent(turn = 0) {
@@ -379,11 +380,8 @@ function fakeResponse() {
  * @returns {Promise<Function>} the registered delete-turn route handler.
  */
 async function deleteTurnRoute(sessions) {
-  const routes = []
   const ctx = {
-    webServer: { register(candidate) { routes.push(candidate); return () => {} } },
     get(name) {
-      if (name === 'connection') return { requestRejection: () => undefined }
       if (name === 'agents') return { get: () => undefined }
       if (name === 'sessions') return { get: id => sessions.get(id), registerMessageProjection: () => async () => {} }
       return undefined
@@ -393,10 +391,8 @@ async function deleteTurnRoute(sessions) {
     inject(_services, callback) { callback(ctx) },
     effect(body) { body() },
   }
-  apply(ctx)
-  const route = routes.find(candidate => candidate.path === DELETE_TURN_ROUTE)
-  assert.ok(route !== undefined, 'the delete-turn route must be registered')
-  return route.handler
+  const { byPath } = captureRoutes(ctx, apply)
+  return byPath(DELETE_TURN_ROUTE).handler
 }
 
 /** POST one delete-turn body and read its JSON answer. */

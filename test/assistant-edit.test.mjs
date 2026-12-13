@@ -14,6 +14,7 @@ import {
 } from '../lib/assistant-edit.js'
 import { MAX_EDIT_TEXT_LENGTH, readRecords } from '../lib/turns.js'
 import { EDIT_ASSISTANT_ROUTE, apply } from '../lib/index.js'
+import { captureRoutes } from './support/host-channel.mjs'
 
 /** One assistant message event payload with a text block, a thinking block, and calls. */
 function assistantEvent(turn, text, calls = []) {
@@ -232,17 +233,14 @@ function fakeResponse() {
 
 /**
  * Activate the host plugin against a fake Cordis context.
- * @param {{ sessions?: Map<string, object>, rejection?: 401|403, projections?: object[] }} [options]
- *   the live sessions, the connection verdict, and the projection registration spy.
+ * @param {{ sessions?: Map<string, object>, projections?: object[] }} [options]
+ *   the live sessions and the projection registration spy.
  * @returns the registered routes.
  */
 function fakeHost(options = {}) {
-  const { sessions = new Map(), rejection, projections = [] } = options
-  const routes = []
+  const { sessions = new Map(), projections = [] } = options
   const ctx = {
-    webServer: { register(candidate) { routes.push(candidate); return () => {} } },
     get(name) {
-      if (name === 'connection') return { requestRejection: () => rejection }
       if (name === 'agents') return { get: () => undefined }
       if (name === 'sessions') {
         return {
@@ -260,7 +258,7 @@ function fakeHost(options = {}) {
     inject(_services, callback) { callback(ctx) },
     effect(body) { body() },
   }
-  apply(ctx)
+  const { routes } = captureRoutes(ctx, apply)
   return { routes, projections }
 }
 
@@ -320,11 +318,8 @@ test('the edit route validates before it touches the host session API', async ()
 test('the edit route refuses a running session with 409', async () => {
   const events = conversation()
   const session = fakeLiveSession(events, [1, 2, 3])
-  const routes = []
   const ctx = {
-    webServer: { register(candidate) { routes.push(candidate); return () => {} } },
     get(name) {
-      if (name === 'connection') return { requestRejection: () => undefined }
       if (name === 'agents') return { get: () => ({ status: 'running' }) }
       if (name === 'sessions') return { get: () => session, registerMessageProjection: () => async () => {} }
       return undefined
@@ -334,7 +329,7 @@ test('the edit route refuses a running session with 409', async () => {
     inject(_services, callback) { callback(ctx) },
     effect(body) { body() },
   }
-  apply(ctx)
+  const { routes } = captureRoutes(ctx, apply)
   const answer = await postEdit(routes, { sessionId: 'session-live', seq: 2, text: 'hi' })
   assert.equal(answer.status, 409)
   assert.equal(answer.body.error, 'session_running')
