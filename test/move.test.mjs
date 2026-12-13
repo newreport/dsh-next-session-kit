@@ -26,13 +26,14 @@ import {
   HOST_MODULES_REQUIRED,
   MOVE_ERROR_CODES,
   MoveError,
+  dshHomeOf,
   discardSessionCopy,
   latestCompletedPrefixBoundary,
   moveSession,
   normaliseForCompare,
   samePath,
 } from '../lib/move.js'
-import { encodeSegment, sessionRoot } from '../lib/purge.js'
+import { defaultDshHome, encodeSegment, sessionRoot } from '../lib/purge.js'
 
 /** A UUID-shaped source id, all safe characters (the normal case). */
 const SOURCE_ID = 'session-11111111-2222-3333-4444-555555555555'
@@ -271,6 +272,17 @@ async function expectMoveError(world, code) {
     },
   )
 }
+
+test('dshHomeOf survives a context that throws on unknown property reads', () => {
+  // Cordis contexts throw 'cannot get property "dshHome" without inject' when a
+  // property they do not inject is read; the environment default must answer.
+  const throwingCtx = {
+    get dshHome() { throw new Error('cannot get property "dshHome" without inject') },
+  }
+  assert.equal(dshHomeOf(throwingCtx), defaultDshHome())
+  assert.equal(dshHomeOf(throwingCtx, { dshHome: 'H:/other-home' }), 'H:/other-home')
+  assert.equal(dshHomeOf({ dshHome: 'H:/from-ctx' }), 'H:/from-ctx')
+})
 
 test('every documented MoveError code is accepted, and only those', () => {
   assert.deepEqual(
