@@ -15,6 +15,7 @@ All actions sit in a small row under each finished assistant reply, in the sessi
 | Edit reply | Reply row | The model sees the edited text in place of the original reply. An "Edited" badge and an edit timeline appear under the message. |
 | Move to workspace… | Session menu | The session is recreated in the target workspace with its history, and the original is permanently deleted. |
 | Delete session | Session menu | The session's local log and projection cache are removed after a confirmation dialog. |
+| Queue outgoing messages | Above the composer | Send while the assistant works: messages are held here and the head is sent automatically when the current turn ends. Each session sets its own length (1–50). |
 
 The Edit action under your own message replaces DSH's built-in row for user messages while the plugin is loaded: the bubble is still rendered by DSH, and the row keeps Copy next to Edit. Anything another plugin adds above the user bubble is not shown while this plugin is active.
 

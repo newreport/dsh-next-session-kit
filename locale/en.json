@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Session Toolkit",
-    "description": "Edit a sent message, edit an assistant reply, remove a turn from the model context, move a session to another workspace, and permanently delete archived sessions."
+    "description": "Edit a sent message, edit an assistant reply, remove a turn from the model context, queue outgoing messages while the assistant works, move a session to another workspace, and delete a session with its local data."
   }
 }
