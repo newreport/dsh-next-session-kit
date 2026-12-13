@@ -257,7 +257,7 @@ test('deleteTurn appends the prune event, then the adjacent replacement, then th
   const deps = fakeDeps()
 
   const result = deleteTurn(session, 1, deps)
-  assert.deepEqual(result, { ok: true, turn: 1, shadowedSeqs: [8, 10] })
+  assert.deepEqual(result, { ok: true, turn: 1, shadowedSeqs: [8, 10], recorded: true })
   assert.equal(session.appends.length, 2, 'exactly the shadow price and the replacement')
   assert.equal(deps.records.length, 1)
 
@@ -318,6 +318,16 @@ test('a missing token meter still declares a shadow price of zero', () => {
   const deps = fakeDeps({ estimateMessage: undefined })
   assert.equal(deleteTurn(session, 1, deps).ok, true)
   assert.equal(session.appends[0].data.shadowedTokenCount, 0)
+})
+
+test('a delete still removes the turn when the record seam is absent', () => {
+  const { events, nodes } = threeTurnLog()
+  const session = fakeSession({ events, nodes }, new Map())
+  const deps = fakeDeps()
+  delete deps.appendRecord
+  const result = deleteTurn(session, 1, deps)
+  assert.deepEqual(result, { ok: true, turn: 1, shadowedSeqs: [8, 10], recorded: false })
+  assert.equal(session.appends.length, 2, 'the shadow price and the replacement still land')
 })
 
 test('shadowedTokenCount sums only derived messages', () => {
